@@ -1,0 +1,5 @@
+#requires -Version 5.1
+<# Created by Dewald Pretorius. Read-only scheduled-task security validator. #>
+[CmdletBinding()]param([string]$OutputPath=(Join-Path ([Environment]::GetFolderPath('Desktop')) 'Scheduled_Task_Security_Validation'))
+$ErrorActionPreference='Stop';New-Item -ItemType Directory $OutputPath -Force|Out-Null;$s=Get-Date -Format yyyyMMdd_HHmmss
+try{$findings=@();foreach($task in Get-ScheduledTask){foreach($action in $task.Actions){$path=[string]$action.Execute;$userLocation=($path-match'\\Users\\|\\Temp\\|\\AppData\\');$unknown=($task.Principal.UserId-match'^S-1-');if($userLocation-or$unknown){$findings+=[pscustomobject]@{TaskName=$task.TaskName;TaskPath=$task.TaskPath;RunAs=$task.Principal.UserId;Execute=$path;Arguments=$action.Arguments;UserWritableLocation=$userLocation;UnknownPrincipal=$unknown}}}};$findings|Export-Csv (Join-Path $OutputPath "task_findings_$s.csv") -NoTypeInformation;[ordered]@{Generated=(Get-Date);FindingCount=$findings.Count;Findings=$findings}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $OutputPath "task_findings_$s.json");if($findings.Count){exit 1};exit 0}catch{Write-Error $_;exit 5}
